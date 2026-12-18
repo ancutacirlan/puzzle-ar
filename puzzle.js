@@ -1,42 +1,50 @@
-/* Lungimile sunt în metri. X și Z descriu planul mesei. */
-AFRAME.registerComponent('ghid', {
-  init() {
-    this.board = document.querySelector('#plansa');
-    this.piece = document.querySelector('#piesa');
-    this.outline = document.querySelector('#contur');
-    this.message = document.querySelector('#mesaj');
-    this.relative = new THREE.Matrix4();
-    this.since = null;
-    this.color = 'orange';
-  },
-  show(message, color = 'orange') {
-    if (this.message.textContent !== message) this.message.textContent = message;
-    if (this.color === color) return;
-    for (const edge of ['line', 'line__b', 'line__c']) this.outline.setAttribute(edge, 'color', color);
-    this.color = color;
-  },
+// Omografia transformă pătratul unitate în patrulaterul văzut de cameră.
+function markerMap([a,b,c,d]) {
+  const dx1=b[0]-c[0], dx2=d[0]-c[0], dx3=a[0]-b[0]+c[0]-d[0];
+  const dy1=b[1]-c[1], dy2=d[1]-c[1], dy3=a[1]-b[1]+c[1]-d[1];
+  const det=dx1*dy2-dx2*dy1;
+  const g=(dx3*dy2-dx2*dy3)/det, h=(dx1*dy3-dx3*dy1)/det;
+  return new THREE.Matrix3().set(b[0]-a[0]+g*b[0],d[0]-a[0]+h*d[0],a[0],
+    b[1]-a[1]+g*b[1],d[1]-a[1]+h*d[1],a[1],g,h,1);
+}
+function point(map,x,y) {
+  const p=new THREE.Vector3(x,y,1).applyMatrix3(map);
+  return [p.x/p.z,p.y/p.z];
+}
+function corners(id) {
+  const controls=document.getElementById(id).components['arjs-anchor']?._arAnchor?.controls;
+  return controls?.object3d.visible && controls.imageCorners;
+}
+AFRAME.registerComponent('ghid',{
   tick(time) {
-    if (!this.el.hasLoaded) return;
-    const board = this.board.object3D;
-    const piece = this.piece.object3D;
-    if (!board.visible || !piece.visible) {
-      this.since = null;
-      this.show(board.visible ? 'Adu piesa în cadru. Lasă ambii markeri vizibili.' : 'Încadrează markerul Hiro de pe planșă.');
+    const board=corners('plansa'), piece=corners('piesa');
+    const outline=document.getElementById('vela'), message=document.getElementById('mesaj');
+    const session=this.el.systems.arjs._arSession;
+    if (!board || !session) {
+      outline.removeAttribute('points');
+      message.textContent='Încadrează markerul Hiro de pe planșă.';
+      this.start=null;
       return;
     }
-    board.updateWorldMatrix(true, false);
-    piece.updateWorldMatrix(true, false);
-    this.relative.copy(board.matrixWorld).invert().multiply(piece.matrixWorld);
-    const m = this.relative.elements;
-    const distance = Math.hypot(m[12] - 0.1, m[14]);
-    const angle = Math.atan2(m[2], m[0]) * 180 / Math.PI;
-    if (distance > 0.008 || Math.abs(angle) > 10) {
-      this.since = null;
-      this.show(distance > 0.008 ? 'Mută centrul piesei spre centrul conturului.' : 'Rotește piesa până când muchiile coincid.');
-      return;
+    const map=markerMap(board), frame=session.arContext.arController.canvas;
+    const rect=session.arSource.domElement.getBoundingClientRect();
+    // Coordonate în laturi Hiro de 50 mm, măsurate din colțul stânga-sus.
+    const vertices=[[-44,-32],[44,-32],[0,64]].map(([x,y])=>{
+      const [u,v]=point(map,2.5+x/50,0.5+y/50);
+      return [rect.left+u*rect.width/frame.width,rect.top+v*rect.height/frame.height].join(',');
+    });
+    outline.setAttribute('points',vertices.join(' '));
+    let status='Adu piesa în cadru.', correct=false;
+    if (piece) {
+      const relative=map.clone().invert().multiply(markerMap(piece));
+      const [x,y]=point(relative,0.5,0.5), [right,down]=point(relative,1,0.5);
+      if (Math.hypot(x-2.5,y-0.5)>8/50) status='Mută piesa în contur.';
+      else if (Math.abs(Math.atan2(down-y,right-x))>Math.PI/18) status='Rotește piesa până când muchiile coincid.';
+      else {correct=true; status='Ține piesa pe loc.';}
     }
-    if (this.since === null) this.since = time;
-    if (time - this.since >= 500) this.show('Vela este așezată corect!', 'lime');
-    else this.show('Ține piesa pe loc.');
+    this.start=correct ? (this.start ?? time) : null;
+    const done=correct && time-this.start>=500;
+    outline.setAttribute('stroke',done?'limegreen':'orange');
+    message.textContent=done?'Vela este așezată corect!':status;
   }
 });
