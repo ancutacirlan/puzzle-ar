@@ -15,18 +15,57 @@ function corners(id) {
   const controls=document.getElementById(id).components['arjs-anchor']?._arAnchor?.controls;
   return controls?.object3d.visible && controls.imageCorners;
 }
+// Folosim observații distincte ale detectorului, independent de rata ecranului.
+class ReperPlansa {
+  constructor() {
+    this.reset();
+  }
+  reset() {
+    this.samples = [];
+    this.anchor = null;
+    this.last = null;
+  }
+  update(corners) {
+    if (corners === this.last) return this.anchor;
+    this.last = corners;
+    this.samples.push(corners);
+    if (this.samples.length > 9) this.samples.shift();
+    if (this.samples.length < 5) return null;
+    const median = corners.map((corner, i) => corner.map((_, axis) => {
+      const values = this.samples.map(sample => sample[i][axis]).sort((a,b) => a-b);
+      return values[Math.floor(values.length / 2)];
+    }));
+    if (this.anchor) {
+      const distance = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
+      const tolerance = Math.max(1.5, 0.025 * distance(this.anchor[0], this.anchor[1]));
+      if (median.every((p,i) => distance(p,this.anchor[i]) <= tolerance)) return this.anchor;
+    }
+    this.anchor = median;
+    return this.anchor;
+  }
+}
+
 AFRAME.registerComponent('ghid',{
+  init() { this.reference = new ReperPlansa(); },
   tick(time) {
     const board=corners('plansa'), piece=corners('piesa');
     const outline=document.getElementById('vela'), message=document.getElementById('mesaj');
     const session=this.el.systems.arjs._arSession;
     if (!board || !session) {
+      this.reference.reset();
       outline.removeAttribute('points');
       message.textContent='Încadrează markerul Hiro de pe planșă.';
       this.start=null;
       return;
     }
-    const map=markerMap(board), frame=session.arContext.arController.canvas;
+    const stableBoard = this.reference.update(board);
+    if (!stableBoard) {
+      outline.removeAttribute('points');
+      message.textContent='Calibrez planșa…';
+      this.start=null;
+      return;
+    }
+    const map=markerMap(stableBoard), frame=session.arContext.arController.canvas;
     const rect=session.arSource.domElement.getBoundingClientRect();
     // Coordonate în laturi Hiro de 50 mm, măsurate din colțul stânga-sus.
     const vertices=[[-44,-32],[44,-32],[0,64]].map(([x,y])=>{
