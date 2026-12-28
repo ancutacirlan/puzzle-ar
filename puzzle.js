@@ -60,10 +60,35 @@ function zonaVideo(controller) {
 function peEcran(u,v,area,rect) {
   return [rect.left+(u-area.left)*rect.width/area.width, rect.top+v*rect.height/area.height];
 }
+// Fiecare desen este în milimetri, cu originea în centrul markerului piesei.
+const laturi = [30,20,28];
+function deseneazaVelier(session, filtre) {
+  const area=zonaVideo(session.arContext.arController);
+  const rect=session.arSource.domElement.getBoundingClientRect();
+  piese.forEach((piesa,i)=>{
+    const desen=document.getElementById('decor-'+piesa.id);
+    const raw=corners(piesa.id);
+    if (!raw) filtre[i].reset();
+    const marker=raw && filtre[i].update(raw);
+    if (!marker) { desen.setAttribute('display','none'); return; }
+    const [a,b,c,d]=marker.map(([u,v])=>peEcran(u,v,area,rect));
+    const transform=[0,1].map(k=>({
+      x:(b[k]-a[k]+c[k]-d[k])/(2*laturi[i]),
+      y:(d[k]-a[k]+c[k]-b[k])/(2*laturi[i]),
+      centru:(a[k]+b[k]+c[k]+d[k])/4
+    }));
+    const [x,y]=transform;
+    desen.setAttribute('transform','matrix('+[x.x,y.x,x.y,y.y,x.centru,y.centru].join(' ')+')');
+    desen.removeAttribute('display');
+  });
+}
 AFRAME.registerComponent('ghid',{
-  init() { this.step = 0; this.reference = new ReperPlansa(); },
+  init() { this.filtreDecor=piese.map(()=>new ReperPlansa()); this.step = 0; this.reference = new ReperPlansa(); },
   tick(time) {
-    if (this.step === piese.length) return;
+    if (this.step === piese.length) {
+      deseneazaVelier(this.el.systems.arjs._arSession,this.filtreDecor);
+      return;
+    }
     const target=piese[this.step];
     document.querySelector('aside strong').textContent=(this.step+1)+'/3 · '+target.nume;
     const board=corners('plansa'), piece=corners(target.id);
