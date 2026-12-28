@@ -45,10 +45,19 @@ class ReperPlansa {
   }
 }
 
+// Centre și vârfuri în milimetri față de centrul markerului Hiro.
+const piese = [
+  {id:'piesa', nume:'Vela mare', centru:[100,-14], unghi:180, varfuri:[[56,18],[144,18],[100,-78]]},
+  {id:'foc', nume:'Vela mică', centru:[158,4], unghi:0, varfuri:[[147,-42],[147,18],[195,18]]},
+  {id:'corp', nume:'Corpul bărcii', centru:[104,41], unghi:0, varfuri:[[44,20],[200,20],[180,62],[24,62]]}
+];
 AFRAME.registerComponent('ghid',{
-  init() { this.reference = new ReperPlansa(); },
+  init() { this.step = 0; this.reference = new ReperPlansa(); },
   tick(time) {
-    const board=corners('plansa'), piece=corners('piesa');
+    if (this.step === piese.length) return;
+    const target=piese[this.step];
+    document.querySelector('aside strong').textContent=(this.step+1)+'/3 · '+target.nume;
+    const board=corners('plansa'), piece=corners(target.id);
     const outline=document.getElementById('vela'), message=document.getElementById('mesaj');
     const session=this.el.systems.arjs._arSession;
     if (!board || !session) {
@@ -68,22 +77,32 @@ AFRAME.registerComponent('ghid',{
     const map=markerMap(stableBoard), frame=session.arContext.arController.canvas;
     const rect=session.arSource.domElement.getBoundingClientRect();
     // Coordonate în laturi Hiro de 50 mm, măsurate din colțul stânga-sus.
-    const vertices=[[-44,-32],[44,-32],[0,64]].map(([x,y])=>{
-      const [u,v]=point(map,2.5+x/50,0.5+y/50);
+    const vertices=target.varfuri.map(([x,y])=>{
+      const [u,v]=point(map,0.5+x/50,0.5+y/50);
       return [rect.left+u*rect.width/frame.width,rect.top+v*rect.height/frame.height].join(',');
     });
     outline.setAttribute('points',vertices.join(' '));
-    let status='Adu piesa în cadru.', correct=false;
+    let status=piese.slice(this.step+1).some(p=>corners(p.id)) ? 'Alege piesa indicată mai sus.' : 'Adu piesa indicată în cadru.', correct=false;
     if (piece) {
       const relative=map.clone().invert().multiply(markerMap(piece));
       const [x,y]=point(relative,0.5,0.5), [right,down]=point(relative,1,0.5);
-      if (Math.hypot(x-2.5,y-0.5)>8/50) status='Mută piesa în contur.';
-      else if (Math.abs(Math.atan2(down-y,right-x))>Math.PI/18) status='Rotește piesa până când muchiile coincid.';
+      if (Math.hypot(x-0.5-target.centru[0]/50,y-0.5-target.centru[1]/50)>8/50) status='Mută piesa în contur.';
+      else if (Math.acos(Math.min(1,Math.max(-1,Math.cos(Math.atan2(down-y,right-x)-target.unghi*Math.PI/180))))>Math.PI/18) status='Rotește piesa până când muchiile coincid.';
       else {correct=true; status='Ține piesa pe loc.';}
     }
     this.start=correct ? (this.start ?? time) : null;
     const done=correct && time-this.start>=500;
     outline.setAttribute('stroke',done?'limegreen':'orange');
-    message.textContent=done?'Vela este așezată corect!':status;
+    message.textContent=status;
+    if (done) {
+      this.step++;
+      this.start=null;
+      if (this.step === piese.length) {
+        outline.removeAttribute('points');
+        document.querySelector('aside strong').textContent='3/3 · Barca este gata!';
+        message.textContent='Ai așezat toate cele trei piese.';
+        document.getElementById('restart').hidden=false;
+      }
+    }
   }
 });
