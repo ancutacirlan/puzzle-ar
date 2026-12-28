@@ -48,7 +48,7 @@ class ReperPlansa {
 // Centre și vârfuri în milimetri față de centrul markerului Hiro.
 const piese = [
   {id:'piesa', nume:'Vela mare', centru:[106.3341,-29.4229], unghi:204.6236, varfuri:[[53.002, -18.666], [133.0, 18.0], [133.0, -87.603]]},
-  {id:'foc', nume:'Vela mică', centru:[147,4], unghi:0, varfuri:[[136,-42],[136,18],[184,18]]},
+  {id:'foc', nume:'Vela mică', centru:[144,4], unghi:0, varfuri:[[133,-42],[133,18],[181,18]]},
   {id:'corp', nume:'Corpul bărcii', centru:[104,41], unghi:0, varfuri:[[44,20],[200,20],[180,62],[24,62]]}
 ];
 // ARToolKit încadrează imaginea verticală într-o zonă centrală a canvasului.
@@ -66,6 +66,7 @@ function deseneazaVelier(session, filtre) {
   const area=zonaVideo(session.arContext.arController);
   const rect=session.arSource.domElement.getBoundingClientRect();
   piese.forEach((piesa,i)=>{
+    if (piesa.id === 'foc') return;
     const desen=document.getElementById('decor-'+piesa.id);
     const raw=corners(piesa.id);
     if (!raw) filtre[i].reset();

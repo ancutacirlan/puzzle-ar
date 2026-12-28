@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Atelier AR · Vela</title>
-<script src="vendor/aframe.min.js"></script><script src="vendor/aframe-ar.js?v=corners-2"></script><script src="puzzle.js?v=catarg-6"></script>
+<script src="vendor/aframe.min.js"></script><script src="vendor/aframe-ar.js?v=corners-2"></script><script src="puzzle.js?v=vele-unite-7"></script>
 <style>a-scene[embedded]{position:fixed;inset:0;width:100vw;height:100vh}body{margin:0;overflow:hidden;font:16px system-ui}aside{position:fixed;z-index:3;bottom:1rem;left:1rem;right:1rem;max-width:30rem;background:#182926;color:white;padding:1rem;border-radius:12px;pointer-events:auto}strong{display:block;font-size:1.25rem;margin-bottom:.3rem}</style></head>
 <body><svg id="overlay" style="position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none"><polygon id="vela" fill="none" stroke="orange" stroke-width="3"/><g id="decor-piesa" display="none" stroke-linejoin="round">
 <g transform="rotate(180)">
@@ -10,8 +10,9 @@
 <path d="M0 -64 L44 32 L-44 32Z" fill="#fff1ce" stroke="#423a37" stroke-width="1"/>
 <path d="M-26 -7 L26 -7 L31 4 L-31 4Z" fill="#d95338"/>
 <path d="M0 -60 Q-4 -9 -36 28 M0 -60 Q12 -12 38 28" fill="none" stroke="#cbac81" stroke-width=".8"/>
-</g></g>
-<g id="decor-foc" display="none"><path d="M-11 -46 L-11 14 L37 14Z" fill="#ec7851" stroke="#67472d" stroke-width="1"/><path d="M-10 -25 L-10 -19 L11 8Z" fill="#ffd7a3"/></g>
+</g>
+<g transform="translate(-44 -32) rotate(155.37643521383637) translate(11 -14)"><path d="M-11 -46 L-11 14 L37 14Z" fill="#ec7851" stroke="#67472d" stroke-width="1"/><path d="M-10 -25 L-10 -19 L11 8Z" fill="#ffd7a3"/></g>
+</g>
 <g id="decor-corp" display="none"><path d="M-65 -24 Q5 -17 100 -26 Q90 2 76 21 Q0 32 -80 21Z" fill="#214d69" stroke="#173644" stroke-width="1.5"/><path d="M-67 -18 Q6 -11 97 -20" fill="none" stroke="#e6a658" stroke-width="3"/><path d="M-78 16 Q0 26 81 15" fill="none" stroke="#6eaebe" stroke-width="2"/>
 <g fill="#c5e5e3" stroke="#dfa75c" stroke-width="2"><circle cx="-29" cy="0" r="4"/><circle cx="-9" cy="1" r="4"/><circle cx="11" cy="1" r="4"/></g></g></svg><aside><strong>Barca · 3 piese</strong><span id="mesaj">Permite accesul la cameră și încadrează planșa.</span> <button hidden id="restart" onclick="location.reload()">Reîncepe</button></aside>
 <a-scene embedded vr-mode-ui="enabled: false" renderer="alpha: true" arjs="sourceType: webcam; detectionMode: mono; cameraParametersUrl: markeri/camera_para.dat; debugUIEnabled: false" ghid>
