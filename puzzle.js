@@ -46,11 +46,19 @@ class ReperPlansa {
 }
 
 // Centre și vârfuri în milimetri față de centrul markerului Hiro.
-const piese = [
+const velier = [
   {id:'piesa', nume:'Vela mare', centru:[106.3341,-29.4229], unghi:204.6236, varfuri:[[53.002, -18.666], [133.0, 18.0], [133.0, -87.603]]},
   {id:'foc', nume:'Vela mică', centru:[144,4], unghi:0, varfuri:[[133,-42],[133,18],[181,18]]},
   {id:'corp', nume:'Corpul bărcii', centru:[104,41], unghi:0, varfuri:[[44,20],[200,20],[180,62],[24,62]]}
 ];
+const peste = [
+  {id:'corp',nume:'Corpul peștelui',centru:[32,57],unghi:0,varfuri:[[-28,36],[128,36],[108,78],[-48,78]]},
+  {id:'piesa',nume:'Coada · triunghiul mare',centru:[182,57],unghi:90,varfuri:[[214,13],[214,101],[118,57]]},
+  {id:'foc',nume:'Înotătoarea · triunghiul mic',centru:[62,22],unghi:0,varfuri:[[51,-24],[51,36],[99,36]]}
+];
+const selected=new URLSearchParams(location.search).get('mod');
+const mode=['peste','test'].includes(selected)?selected:'velier';
+const piese=mode==='peste'?peste:velier;
 // ARToolKit încadrează imaginea verticală într-o zonă centrală a canvasului.
 function zonaVideo(controller) {
   const {width, height} = controller.canvas;
@@ -66,16 +74,16 @@ function deseneazaVelier(session, filtre) {
   const area=zonaVideo(session.arContext.arController);
   const rect=session.arSource.domElement.getBoundingClientRect();
   piese.forEach((piesa,i)=>{
-    if (piesa.id === 'foc') return;
-    const desen=document.getElementById('decor-'+piesa.id);
+    if (mode==='velier' && piesa.id === 'foc') return;
+    const desen=document.getElementById((mode==='peste'?'fish-':'decor-')+piesa.id);
     const raw=corners(piesa.id);
     if (!raw) filtre[i].reset();
     const marker=raw && filtre[i].update(raw);
     if (!marker) { desen.setAttribute('display','none'); return; }
     const [a,b,c,d]=marker.map(([u,v])=>peEcran(u,v,area,rect));
     const transform=[0,1].map(k=>({
-      x:(b[k]-a[k]+c[k]-d[k])/(2*laturi[i]),
-      y:(d[k]-a[k]+c[k]-b[k])/(2*laturi[i]),
+      x:(b[k]-a[k]+c[k]-d[k])/(2*laturi[velier.findIndex(p=>p.id===piesa.id)]),
+      y:(d[k]-a[k]+c[k]-b[k])/(2*laturi[velier.findIndex(p=>p.id===piesa.id)]),
       centru:(a[k]+b[k]+c[k]+d[k])/4
     }));
     const [x,y]=transform;
@@ -110,6 +118,13 @@ function verificaPiesa(target,map,area,rect) {
 
 AFRAME.registerComponent('ghid',{
   init() {
+    const menu=document.getElementById('mode');
+    menu.value=mode;
+    menu.onchange=()=>{
+      const next=new URL(location.href);
+      next.searchParams.set('mod',menu.value);
+      location.assign(next);
+    };
     this.step=0;
     this.reference=new ReperPlansa();
     this.filtreDecor=piese.map(()=>new ReperPlansa());
@@ -117,8 +132,40 @@ AFRAME.registerComponent('ghid',{
     this.message=document.getElementById('mesaj');
     this.outline=document.getElementById('vela');
   },
+  measure(time,raw,filtered) {
+    if (this.finished) return;
+    this.title.textContent='Stabilizare · 10 secunde';
+    if (!filtered) {
+      this.samples=[];
+      this.begin=null;
+      this.message.textContent='Fixează telefonul și planșa. Ține Hiro vizibil timp de 10 secunde.';
+      return;
+    }
+    this.begin ??= time;
+    this.samples ??= [];
+    if (raw!==this.previous) {
+      this.previous=raw;
+      // Urmărim același punct virtual, la 100 mm spre dreapta față de centrul Hiro.
+      const pair=[raw,filtered].map(q=>point(markerMap(q),2.5,0.5));
+      if (pair.flat().every(Number.isFinite)) this.samples.push(pair);
+    }
+    const remaining=Math.ceil((10000-time+this.begin)/1000);
+    if (remaining>0 || this.samples.length<5) {
+      this.message.textContent='Ține planșa fixă · '+Math.max(0,remaining)+' s rămase.';
+      return;
+    }
+    const rms=side=>{
+      const pts=this.samples.map(pair=>pair[side]);
+      const mean=[0,1].map(k=>pts.reduce((a,p)=>a+p[k],0)/pts.length);
+      return Math.sqrt(pts.reduce((a,p)=>a+(p[0]-mean[0])**2+(p[1]-mean[1])**2,0)/pts.length);
+    };
+    this.finished=true;
+    this.title.textContent='Variația poziției · '+this.samples.length+' cadre';
+    this.message.textContent='Fără filtru: '+rms(0).toFixed(2)+' px · Cu filtru: '+rms(1).toFixed(2)+' px (abatere RMS față de poziția medie, în imaginea detectorului).';
+    document.getElementById('restart').hidden=false;
+  },
   hideBoat() {
-    for (const id of ['decor-piesa','decor-corp']) document.getElementById(id).setAttribute('display','none');
+    for (const id of ['decor-piesa','decor-corp','fish-corp','fish-piesa','fish-foc']) document.getElementById(id).setAttribute('display','none');
     document.getElementById('restart').hidden=true;
   },
   tick(time) {
@@ -126,6 +173,10 @@ AFRAME.registerComponent('ghid',{
     const board=corners('plansa');
     if (!board) this.reference.reset();
     const stable=board && this.reference.update(board);
+    if (mode==='test') {
+      this.measure(time,board,stable);
+      return;
+    }
     if (!session || !stable) {
       this.start=null;
       this.hideBoat();
@@ -151,7 +202,7 @@ AFRAME.registerComponent('ghid',{
           if (this.step<3) this.start=null;
         }
         if (this.step===3) {
-          this.title.textContent='3/3 · Barca este gata!';
+          this.title.textContent=mode==='peste'?'3/3 · Peștele este gata!':'3/3 · Barca este gata!';
           this.message.textContent='Toate piesele sunt la locul lor.';
           this.outline.removeAttribute('points');
           document.getElementById('restart').hidden=false;

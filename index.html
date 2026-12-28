@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Atelier AR · Vela</title>
-<script src="vendor/aframe.min.js"></script><script src="vendor/aframe-ar.js?v=corners-2"></script><script src="puzzle.js?v=orientare-8"></script>
-<style>a-scene[embedded]{position:fixed;inset:0;width:100vw;height:100vh}body{margin:0;overflow:hidden;font:16px system-ui}aside{position:fixed;z-index:3;bottom:1rem;left:1rem;right:1rem;max-width:30rem;background:#182926;color:white;padding:1rem;border-radius:12px;pointer-events:auto}strong{display:block;font-size:1.25rem;margin-bottom:.3rem}</style></head>
+<script src="vendor/aframe.min.js"></script><script src="vendor/aframe-ar.js?v=corners-2"></script><script src="puzzle.js?v=atelier-9"></script>
+<style>a-scene[embedded]{position:fixed;inset:0;width:100vw;height:100vh}body{margin:0;overflow:hidden;font:16px system-ui}aside{position:fixed;z-index:3;bottom:1rem;left:1rem;right:1rem;max-width:30rem;background:#182926;color:white;padding:1rem;border-radius:12px;pointer-events:auto}strong{display:block;font-size:1.25rem;margin-bottom:.3rem}</style><style>aside label{display:block;margin-bottom:.6em}select,button{font:inherit}</style></head>
 <body><svg id="overlay" style="position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none"><polygon id="vela" fill="none" stroke="orange" stroke-width="3"/><g id="decor-piesa" display="none" stroke-linejoin="round">
 <g transform="rotate(180)">
 <path d="M45 34 L-4 -73" stroke="#67472d" stroke-width="2.4"/>
@@ -14,7 +14,9 @@
 <g transform="translate(-44 -32) rotate(155.37643521383637) translate(11 -14)"><path d="M-11 -46 L-11 14 L37 14Z" fill="#ec7851" stroke="#67472d" stroke-width="1"/><path d="M-10 -25 L-10 -19 L11 8Z" fill="#ffd7a3"/></g>
 </g>
 <g id="decor-corp" display="none"><path d="M-65 -24 Q5 -17 100 -26 Q90 2 76 21 Q0 32 -80 21Z" fill="#214d69" stroke="#173644" stroke-width="1.5"/><path d="M-67 -18 Q6 -11 97 -20" fill="none" stroke="#e6a658" stroke-width="3"/><path d="M-78 16 Q0 26 81 15" fill="none" stroke="#6eaebe" stroke-width="2"/>
-<g fill="#c5e5e3" stroke="#dfa75c" stroke-width="2"><circle cx="-29" cy="0" r="4"/><circle cx="-9" cy="1" r="4"/><circle cx="11" cy="1" r="4"/></g></g></svg><aside><strong>Barca · 3 piese</strong><span id="mesaj">Permite accesul la cameră și încadrează planșa.</span> <button hidden id="restart" onclick="location.reload()">Reîncepe</button></aside>
+<g fill="#c5e5e3" stroke="#dfa75c" stroke-width="2"><circle cx="-29" cy="0" r="4"/><circle cx="-9" cy="1" r="4"/><circle cx="11" cy="1" r="4"/></g></g><g id="fish-corp" display="none" stroke="#154858"><path d="M-80 21 Q-80 -8 -60 -21 Q15 -34 96 -21 L76 21 Q-6 34 -80 21Z" fill="#39ada4"/><path d="M-46 -17 Q-28 0 -49 21" fill="none" stroke-width="2"/><circle cx="-57" cy="-2" r="6" fill="#fff5c9"/><circle cx="-59" cy="-2" r="3" fill="#17344a"/></g>
+<g id="fish-piesa" display="none"><path d="M-44 -32 Q0 -15 44 -32 L0 64Z" fill="#ed9364" stroke="#824820"/><path d="M-30 -21 L0 57 L27 -20" fill="none" stroke="#c36b43"/></g>
+<g id="fish-foc" display="none"><path d="M-11 -46 L-11 14 L37 14Z" fill="#e9a74b" stroke="#824820"/></g></svg><aside><label>Activitate <select id="mode"><option value="velier">Velier</option><option value="peste">Pește</option><option value="test">Test de stabilizare</option></select></label> <strong>Barca · 3 piese</strong><span id="mesaj">Permite accesul la cameră și încadrează planșa.</span> <button hidden id="restart" onclick="location.reload()">Reîncepe</button></aside>
 <a-scene embedded vr-mode-ui="enabled: false" renderer="alpha: true" arjs="sourceType: webcam; detectionMode: mono; cameraParametersUrl: markeri/camera_para.dat; debugUIEnabled: false" ghid>
 <a-marker id="plansa" type="pattern" url="markeri/patt.hiro" size="0.05">
 </a-marker>
