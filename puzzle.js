@@ -51,6 +51,15 @@ const piese = [
   {id:'foc', nume:'Vela mică', centru:[158,4], unghi:0, varfuri:[[147,-42],[147,18],[195,18]]},
   {id:'corp', nume:'Corpul bărcii', centru:[104,41], unghi:0, varfuri:[[44,20],[200,20],[180,62],[24,62]]}
 ];
+// ARToolKit încadrează imaginea verticală într-o zonă centrală a canvasului.
+function zonaVideo(controller) {
+  const {width, height} = controller.canvas;
+  const activeWidth = controller.orientation === 'portrait' ? height * height / width : width;
+  return {left:(width-activeWidth)/2, width:activeWidth, height};
+}
+function peEcran(u,v,area,rect) {
+  return [rect.left+(u-area.left)*rect.width/area.width, rect.top+v*rect.height/area.height];
+}
 AFRAME.registerComponent('ghid',{
   init() { this.step = 0; this.reference = new ReperPlansa(); },
   tick(time) {
@@ -74,19 +83,27 @@ AFRAME.registerComponent('ghid',{
       this.start=null;
       return;
     }
-    const map=markerMap(stableBoard), frame=session.arContext.arController.canvas;
+    const map=markerMap(stableBoard), area=zonaVideo(session.arContext.arController);
     const rect=session.arSource.domElement.getBoundingClientRect();
     // Coordonate în laturi Hiro de 50 mm, măsurate din colțul stânga-sus.
     const vertices=target.varfuri.map(([x,y])=>{
       const [u,v]=point(map,0.5+x/50,0.5+y/50);
-      return [rect.left+u*rect.width/frame.width,rect.top+v*rect.height/frame.height].join(',');
+      return peEcran(u,v,area,rect).join(',');
     });
     outline.setAttribute('points',vertices.join(' '));
     let status=piese.slice(this.step+1).some(p=>corners(p.id)) ? 'Alege piesa indicată mai sus.' : 'Adu piesa indicată în cadru.', correct=false;
     if (piece) {
       const relative=map.clone().invert().multiply(markerMap(piece));
       const [x,y]=point(relative,0.5,0.5), [right,down]=point(relative,1,0.5);
-      if (Math.hypot(x-0.5-target.centru[0]/50,y-0.5-target.centru[1]/50)>8/50) status='Mută piesa în contur.';
+      const dx=0.5+target.centru[0]/50-x, dy=0.5+target.centru[1]/50-y;
+      if (Math.hypot(dx,dy)>8/50) {
+        const [u,v]=point(map,x,y);
+        const [tu,tv]=point(map,x+dx,y+dy);
+        const [px,py]=peEcran(u,v,area,rect), [tx,ty]=peEcran(tu,tv,area,rect);
+        const directie=Math.abs(tx-px)>Math.abs(ty-py)
+          ? (tx>px?'spre dreapta':'spre stânga') : (ty>py?'în jos':'în sus');
+        status='Mută piesa '+directie+' pe ecran.';
+      }
       else if (Math.acos(Math.min(1,Math.max(-1,Math.cos(Math.atan2(down-y,right-x)-target.unghi*Math.PI/180))))>Math.PI/18) status='Rotește piesa până când muchiile coincid.';
       else {correct=true; status='Ține piesa pe loc.';}
     }
