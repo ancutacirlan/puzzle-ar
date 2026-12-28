@@ -83,69 +83,88 @@ function deseneazaVelier(session, filtre) {
     desen.removeAttribute('display');
   });
 }
+function verificaPiesa(target,map,area,rect) {
+  const marker=corners(target.id);
+  if (!marker) return 'Lasă markerul la vedere, cu fața imprimată în sus.';
+  const relative=map.clone().invert().multiply(markerMap(marker));
+  const [x,y]=point(relative,0.5,0.5);
+  const [right,down]=point(relative,1,0.5);
+  const angle=Math.atan2(down-y,right-x)*180/Math.PI;
+  const delta=((target.unghi-angle+540)%360)-180;
+  const dx=0.5+target.centru[0]/50-x, dy=0.5+target.centru[1]/50-y;
+  if (![dx,dy,delta].every(Number.isFinite)) return 'Ține piesa plată și markerul vizibil.';
+  if (Math.abs(delta)>=155) return 'Piesa este inversată. Rotește-o pe masă cu aproximativ 180°.';
+  if (Math.abs(delta)>10) {
+    const sens=delta>0?'în sensul acelor de ceasornic':'în sens invers acelor de ceasornic';
+    return 'Rotește piesa '+sens+' cu aproximativ '+Math.round(Math.abs(delta))+'°.';
+  }
+  if (Math.hypot(dx,dy)>8/50) {
+    const [px,py]=peEcran(...point(map,x,y),area,rect);
+    const [tx,ty]=peEcran(...point(map,x+dx,y+dy),area,rect);
+    const directie=Math.abs(tx-px)>Math.abs(ty-py)
+      ? (tx>px?'spre dreapta':'spre stânga') : (ty>py?'în jos':'în sus');
+    return 'Mută piesa '+directie+' pe ecran.';
+  }
+  return '';
+}
+
 AFRAME.registerComponent('ghid',{
-  init() { this.filtreDecor=piese.map(()=>new ReperPlansa()); this.step = 0; this.reference = new ReperPlansa(); },
+  init() {
+    this.step=0;
+    this.reference=new ReperPlansa();
+    this.filtreDecor=piese.map(()=>new ReperPlansa());
+    this.title=document.querySelector('aside strong');
+    this.message=document.getElementById('mesaj');
+    this.outline=document.getElementById('vela');
+  },
+  hideBoat() {
+    for (const id of ['decor-piesa','decor-corp']) document.getElementById(id).setAttribute('display','none');
+    document.getElementById('restart').hidden=true;
+  },
   tick(time) {
-    if (this.step === piese.length) {
-      deseneazaVelier(this.el.systems.arjs._arSession,this.filtreDecor);
-      return;
-    }
-    const target=piese[this.step];
-    document.querySelector('aside strong').textContent=(this.step+1)+'/3 · '+target.nume;
-    const board=corners('plansa'), piece=corners(target.id);
-    const outline=document.getElementById('vela'), message=document.getElementById('mesaj');
     const session=this.el.systems.arjs._arSession;
-    if (!board || !session) {
-      this.reference.reset();
-      outline.removeAttribute('points');
-      message.textContent='Încadrează markerul Hiro de pe planșă.';
+    const board=corners('plansa');
+    if (!board) this.reference.reset();
+    const stable=board && this.reference.update(board);
+    if (!session || !stable) {
       this.start=null;
+      this.hideBoat();
+      this.outline.removeAttribute('points');
+      this.title.textContent='Verificare planșă';
+      this.message.textContent=board?'Calibrez planșa…':'Încadrează markerul Hiro și piesele.';
       return;
     }
-    const stableBoard = this.reference.update(board);
-    if (!stableBoard) {
-      outline.removeAttribute('points');
-      message.textContent='Calibrez planșa…';
-      this.start=null;
-      return;
-    }
-    const map=markerMap(stableBoard), area=zonaVideo(session.arContext.arController);
+    const map=markerMap(stable), area=zonaVideo(session.arContext.arController);
     const rect=session.arSource.domElement.getBoundingClientRect();
-    // Coordonate în laturi Hiro de 50 mm, măsurate din colțul stânga-sus.
-    const vertices=target.varfuri.map(([x,y])=>{
-      const [u,v]=point(map,0.5+x/50,0.5+y/50);
-      return peEcran(u,v,area,rect).join(',');
-    });
-    outline.setAttribute('points',vertices.join(' '));
-    let status=piese.slice(this.step+1).some(p=>corners(p.id)) ? 'Alege piesa indicată mai sus.' : 'Adu piesa indicată în cadru.', correct=false;
-    if (piece) {
-      const relative=map.clone().invert().multiply(markerMap(piece));
-      const [x,y]=point(relative,0.5,0.5), [right,down]=point(relative,1,0.5);
-      const dx=0.5+target.centru[0]/50-x, dy=0.5+target.centru[1]/50-y;
-      if (Math.hypot(dx,dy)>8/50) {
-        const [u,v]=point(map,x,y);
-        const [tu,tv]=point(map,x+dx,y+dy);
-        const [px,py]=peEcran(u,v,area,rect), [tx,ty]=peEcran(tu,tv,area,rect);
-        const directie=Math.abs(tx-px)>Math.abs(ty-py)
-          ? (tx>px?'spre dreapta':'spre stânga') : (ty>py?'în jos':'în sus');
-        status='Mută piesa '+directie+' pe ecran.';
-      }
-      else if (Math.acos(Math.min(1,Math.max(-1,Math.cos(Math.atan2(down-y,right-x)-target.unghi*Math.PI/180))))>Math.PI/18) status='Rotește piesa până când muchiile coincid.';
-      else {correct=true; status='Ține piesa pe loc.';}
+    const last=Math.min(this.step,piese.length-1);
+    let active=last, issue='';
+    for (let i=0;i<=last;i++) {
+      issue=verificaPiesa(piese[i],map,area,rect);
+      if (issue) { active=i; break; }
     }
-    this.start=correct ? (this.start ?? time) : null;
-    const done=correct && time-this.start>=500;
-    outline.setAttribute('stroke',done?'limegreen':'orange');
-    message.textContent=status;
-    if (done) {
-      this.step++;
-      this.start=null;
-      if (this.step === piese.length) {
-        outline.removeAttribute('points');
-        document.querySelector('aside strong').textContent='3/3 · Barca este gata!';
-        message.textContent='Ai așezat toate cele trei piese.';
-        document.getElementById('restart').hidden=false;
+    if (issue) this.start=null;
+    else {
+      this.start ??= time;
+      if (time-this.start>=500) {
+        if (this.step<3) {
+          this.step++;
+          if (this.step<3) this.start=null;
+        }
+        if (this.step===3) {
+          this.title.textContent='3/3 · Barca este gata!';
+          this.message.textContent='Toate piesele sunt la locul lor.';
+          this.outline.removeAttribute('points');
+          document.getElementById('restart').hidden=false;
+          deseneazaVelier(session,this.filtreDecor);
+          return;
+        }
       }
     }
+    this.hideBoat();
+    const target=piese[active];
+    this.title.textContent=(active+1)+'/3 · '+target.nume;
+    this.message.textContent=issue || 'Ține piesele pe loc.';
+    const vertices=target.varfuri.map(([x,y])=>peEcran(...point(map,0.5+x/50,0.5+y/50),area,rect).join(','));
+    this.outline.setAttribute('points',vertices.join(' '));
   }
 });
